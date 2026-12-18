@@ -33,9 +33,19 @@ export class FacebookGraphService {
     });
 
     if (messagingType === 'UPDATE') {
-      await response.body?.cancel();
-      if (!response.ok) throw new Error('Facebook alert rejected (HTTP ' + response.status + ')');
-      return;
+      if (response.ok) {
+        await response.body?.cancel();
+        return;
+      }
+
+      const payload = await response.json().catch(() => null) as
+        { error?: { code?: number; error_subcode?: number } } | null;
+      console.warn('GOpsHub Messenger Meta rejection', {
+        status: response.status,
+        code: typeof payload?.error?.code === 'number' ? payload.error.code : undefined,
+        subcode: typeof payload?.error?.error_subcode === 'number' ? payload.error.error_subcode : undefined
+      });
+      throw new Error('Facebook alert rejected (HTTP ' + response.status + ')');
     }
 
     const responseText = await response.text();

@@ -53,19 +53,22 @@ export function createGopsHubAlerts(
       const lastInteraction = await store.latestGopsInteraction(ownerPsid);
       const now = clock();
       if (!lastInteraction || lastInteraction.getTime() + messagingWindowMs <= now) {
+        console.info('GOpsHub Messenger alert', { eventId: alert.eventId, outcome: 'outside_window' });
         res.json({ status: 'outside_window' });
         return;
       }
       const claimed = await store.claimGopsAlert(alert.eventId, new Date(now + retentionMs));
       if (!claimed) {
+        console.info('GOpsHub Messenger alert', { eventId: alert.eventId, outcome: 'duplicate' });
         res.json({ status: 'duplicate' });
         return;
       }
 
       await send(ownerPsid, 'GOpsHub · ' + labels[alert.type] + '\n' + alert.url);
+      console.info('GOpsHub Messenger alert', { eventId: alert.eventId, outcome: 'sent' });
       res.json({ status: 'sent' });
     } catch {
-      console.warn('GOpsHub Messenger alert failed', alert.eventId);
+      console.warn('GOpsHub Messenger alert', { eventId: alert.eventId, outcome: 'delivery_failed' });
       res.status(502).json({ status: 'delivery_failed' });
     }
   };

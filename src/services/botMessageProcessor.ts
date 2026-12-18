@@ -16,6 +16,8 @@ export class BotMessageProcessor {
   async process(payload: FacebookWebhookPayload): Promise<void> {
     for (const entry of payload.entry ?? []) {
       for (const eventItem of entry.messaging ?? []) {
+        if (eventItem.message?.is_echo || (entry.id && entry.id === eventItem.sender?.id)) continue;
+
         try {
           await this.processEvent(eventItem);
         } catch (error) {
