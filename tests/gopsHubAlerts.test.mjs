@@ -86,3 +86,34 @@ test('only an inbound message from the configured owner and Page opens a window'
   assert.equal((await post()).data.status, 'sent');
   assert.equal(sent.length, 1);
 });
+
+test('sends the report title and details to the owner with the dashboard link', async () => {
+  const { sent, post } = fixture({ lastInteraction: now - 1000 });
+  const result = await post({
+    ...alert,
+    title: '📊 Báo cáo ngày 03/02/2030',
+    message: '📬 Email: đã dọn 7 thư\n💳 Tài chính: chi 123,456 ₫'
+  });
+
+  assert.equal(result.data.status, 'sent');
+  assert.deepEqual(sent, [{
+    psid: ownerPsid,
+    text: 'GOpsHub · 📊 Báo cáo ngày 03/02/2030\n\n📬 Email: đã dọn 7 thư\n💳 Tài chính: chi 123,456 ₫\n\nhttps://gopshub.example/dashboard'
+  }]);
+});
+
+test('shortens a long alert without breaking Unicode or dropping the dashboard link', async () => {
+  const { sent, post } = fixture({ lastInteraction: now - 1000 });
+  const result = await post({
+    ...alert,
+    title: 'Báo cáo dài',
+    message: 'Chi tiết: ' + '📬'.repeat(2500)
+  });
+
+  assert.equal(result.data.status, 'sent');
+  const text = sent[0].text;
+  assert.ok(text.length <= 2000);
+  assert.equal(text, text.toWellFormed());
+  assert.ok(text.startsWith('GOpsHub · Báo cáo dài\n\nChi tiết: '));
+  assert.ok(text.endsWith('…\n\nhttps://gopshub.example/dashboard'));
+});

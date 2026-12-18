@@ -122,7 +122,7 @@ The server listens on `PORT` and defaults to `5000`.
 
 Set a private shared secret in `GopsHub__SharedSecret` and configure `GopsHub__OwnerPsid` with the PSID returned by `/me` in a direct chat with the Page. Keep the same secret on the GOpsHub backend. The relay also needs the Page ID, Page token, Facebook App Secret, and MongoDB.
 
-Once deployed, send the Page a direct message to open a Messenger window. The bridge uses authenticated `POST /api/internal/gopshub/alerts` requests and skips alerts when that window is closed. Alerts are best effort. Each event ID is claimed once before sending to avoid duplicate messages.
+Once deployed, send the Page a direct message to open a Messenger window. The bridge uses authenticated `POST /api/internal/gopshub/alerts` requests and skips alerts when that window is closed. It shows the GOpsHub alert title and details as plain text with the dashboard link. Long alerts are shortened and still include the dashboard link. Alerts are best effort. Each event ID is claimed once before sending to avoid duplicate messages.
 
 Use a Graph API version currently supported by Meta for new deployments. The default is v24.0. An explicit `Facebook__GraphApiVersion` on the host still takes precedence.
 

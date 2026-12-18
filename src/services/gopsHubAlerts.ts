@@ -4,6 +4,7 @@ import type { FacebookWebhookPayload } from '../types.js';
 
 const messagingWindowMs = 24 * 60 * 60 * 1000;
 const retentionMs = 7 * messagingWindowMs;
+const messageTextLimit = 2000;
 const labels = {
   info: 'Thông báo',
   warning: 'Cảnh báo',
@@ -20,6 +21,8 @@ interface AlertPayload {
   eventId: string;
   type: keyof typeof labels;
   url: string;
+  title?: string;
+  message?: string;
 }
 
 export function createGopsHubAlerts(
@@ -64,7 +67,7 @@ export function createGopsHubAlerts(
         return;
       }
 
-      await send(ownerPsid, 'GOpsHub · ' + labels[alert.type] + '\n' + alert.url);
+      await send(ownerPsid, formatAlert(alert));
       console.info('GOpsHub Messenger alert', { eventId: alert.eventId, outcome: 'sent' });
       res.json({ status: 'sent' });
     } catch {
@@ -98,9 +101,32 @@ function hash(value: string) {
   return createHash('sha256').update(value).digest();
 }
 
+function formatAlert(alert: AlertPayload): string {
+  const title = alert.title?.trim().replace(/\s+/gu, ' ') || labels[alert.type];
+  const heading = shorten('GOpsHub · ' + title, 256);
+  const message = alert.message?.trim();
+  if (!message) return heading + '\n' + alert.url;
+
+  const header = heading + '\n\n';
+  const footer = '\n\n' + alert.url;
+  return header + shorten(message, messageTextLimit - header.length - footer.length) + footer;
+}
+
+function shorten(value: string, limit: number): string {
+  if (value.length <= limit) return value;
+
+  const end = limit - 1;
+  const last = value.charCodeAt(end - 1);
+  const safeEnd = last >= 0xd800 && last <= 0xdbff ? end - 1 : end;
+  return value.slice(0, safeEnd).trimEnd() + '…';
+}
+
 function parseAlert(body: unknown): AlertPayload | null {
-  if (typeof body !== 'object' || body === null || Object.keys(body).length !== 3) return null;
-  const { eventId, type, url } = body as Record<string, unknown>;
+  if (typeof body !== 'object' || body === null) return null;
+  const { eventId, type, url, title, message } = body as Record<string, unknown>;
+  const fieldCount = Object.keys(body).length;
+  const hasDetails = typeof title === 'string' && typeof message === 'string';
+  if (fieldCount !== 3 && (fieldCount !== 5 || !hasDetails)) return null;
   if (typeof eventId !== 'string' || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(eventId)
     || typeof type !== 'string' || !Object.hasOwn(labels, type)
     || typeof url !== 'string' || url.length > 300) return null;
@@ -108,7 +134,12 @@ function parseAlert(body: unknown): AlertPayload | null {
     const link = new URL(url);
     if (link.protocol !== 'https:' || link.username || link.password || link.search || link.hash
       || link.pathname !== '/dashboard') return null;
-    return { eventId: eventId.toLowerCase(), type: type as keyof typeof labels, url: link.href };
+    return {
+      eventId: eventId.toLowerCase(),
+      type: type as keyof typeof labels,
+      url: link.href,
+      ...(hasDetails ? { title, message } : {})
+    };
   } catch {
     return null;
   }
