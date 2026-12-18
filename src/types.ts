@@ -17,6 +17,10 @@ export interface AppConfig {
     websiteLink: string;
     appSecret: string;
   };
+  gopsHub: {
+    sharedSecret: string;
+    ownerPsid: string;
+  };
   gemini: {
     apiKey: string;
     model: string;
@@ -84,6 +88,7 @@ export interface FacebookWebhookEntry {
 }
 
 export interface FacebookMessagingEvent {
+  timestamp?: number;
   sender?: FacebookMessengerParticipant;
   recipient?: FacebookMessengerParticipant;
   message?: FacebookMessagePayload;
@@ -95,6 +100,7 @@ export interface FacebookMessengerParticipant {
 }
 
 export interface FacebookMessagePayload {
+  is_echo?: boolean;
   mid?: string;
   text?: string;
 }

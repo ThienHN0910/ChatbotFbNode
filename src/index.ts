@@ -16,6 +16,7 @@ import { AuthService } from './services/authService.js';
 import { FacebookGraphService } from './services/facebookGraphService.js';
 import { GeminiService } from './services/geminiService.js';
 import { BotMessageProcessor } from './services/botMessageProcessor.js';
+import { createGopsHubAlerts } from './services/gopsHubAlerts.js';
 
 interface RawBodyRequest extends Request {
   rawBody?: Buffer;
@@ -30,6 +31,14 @@ const facebookGraphService = new FacebookGraphService(config.facebook);
 const geminiService = new GeminiService(config.gemini);
 const dispatcher = createDefaultBotCommandDispatcher();
 const botMessageProcessor = new BotMessageProcessor(mongo, facebookGraphService, geminiService, dispatcher, config);
+
+const gopsHubAlerts = createGopsHubAlerts({
+  sharedSecret: mongo.isConfigured && config.facebook.appSecret && config.facebook.pageAccessToken
+    ? config.gopsHub.sharedSecret
+    : '',
+  ownerPsid: config.gopsHub.ownerPsid,
+  pageId: config.facebook.pageId
+}, mongo, (psid, text) => facebookGraphService.sendAlertText(psid, text));
 
 const app = express();
 app.set('trust proxy', 1);
@@ -65,6 +74,7 @@ app.delete(['/dashboard', '/api/dashboard'], dashboardDeleteHandler);
 
 app.get(['/webhook', '/api/webhook'], webhookVerifyHandler);
 app.post(['/webhook', '/api/webhook'], webhookSignatureGuard, webhookReceiveHandler);
+app.post('/api/internal/gopshub/alerts', gopsHubAlerts.receiveAlert);
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (error instanceof SyntaxError && 'body' in error) {
@@ -397,7 +407,7 @@ function webhookVerifyHandler(req: Request, res: Response): void {
 function webhookSignatureGuard(req: Request, res: Response, next: NextFunction): void {
   const appSecret = config.facebook.appSecret.trim();
   if (!appSecret) {
-    next();
+    res.sendStatus(503);
     return;
   }
 
@@ -442,7 +452,12 @@ async function webhookReceiveHandler(req: Request, res: Response): Promise<void>
   }
 
   try {
-    await botMessageProcessor.process(payload);
+    await Promise.all([
+      botMessageProcessor.process(payload),
+      gopsHubAlerts.recordInteraction(payload).catch(() => {
+        console.warn('Could not record a GOpsHub Messenger interaction');
+      })
+    ]);
   } catch (error) {
     console.error('Webhook processing error', error);
   }

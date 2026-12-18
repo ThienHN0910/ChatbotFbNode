@@ -150,3 +150,7 @@ bin/
 obj/
 .vs/
 .vscode/
+
+test/
+*.pem
+*.key

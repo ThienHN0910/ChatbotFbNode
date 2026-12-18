@@ -7,20 +7,36 @@ export class FacebookGraphService {
   constructor(private readonly config: AppConfig['facebook']) {}
 
   async sendTextMessage(psid: string, text: string): Promise<void> {
+    return this.sendText(psid, text, 'RESPONSE');
+  }
+
+  async sendAlertText(psid: string, text: string): Promise<void> {
+    return this.sendText(psid, text, 'UPDATE');
+  }
+
+  private async sendText(psid: string, text: string, messagingType: 'RESPONSE' | 'UPDATE'): Promise<void> {
     this.ensureConfigured();
 
-    const requestUrl = `https://graph.facebook.com/${this.config.graphApiVersion}/me/messages?access_token=${encodeURIComponent(this.config.pageAccessToken)}`;
+    const requestUrl = `https://graph.facebook.com/${this.config.graphApiVersion}/me/messages`;
     const response = await fetch(requestUrl, {
       method: 'POST',
       headers: {
-        'content-type': 'application/json'
+        'content-type': 'application/json',
+        authorization: 'Bearer ' + this.config.pageAccessToken
       },
       body: JSON.stringify({
-        messaging_type: 'RESPONSE',
+        messaging_type: messagingType,
         recipient: { id: psid },
         message: { text }
-      })
+      }),
+      signal: messagingType === 'UPDATE' ? AbortSignal.timeout(6000) : undefined
     });
+
+    if (messagingType === 'UPDATE') {
+      await response.body?.cancel();
+      if (!response.ok) throw new Error('Facebook alert rejected (HTTP ' + response.status + ')');
+      return;
+    }
 
     const responseText = await response.text();
     let responseData: unknown = responseText;

@@ -118,11 +118,19 @@ npm start
 
 The server listens on `PORT` and defaults to `5000`.
 
+## GOpsHub alerts
+
+Set a private shared secret in `GopsHub__SharedSecret` and configure `GopsHub__OwnerPsid` with the PSID returned by `/me` in a direct chat with the Page. Keep the same secret on the GOpsHub backend. The relay also needs the Page ID, Page token, Facebook App Secret, and MongoDB.
+
+Once deployed, send the Page a direct message to open a Messenger window. The bridge uses authenticated `POST /api/internal/gopshub/alerts` requests and skips alerts when that window is closed. Alerts are best effort. Each event ID is claimed once before sending to avoid duplicate messages.
+
+Use a Graph API version currently supported by Meta for new deployments. The default is v24.0. An explicit `Facebook__GraphApiVersion` on the host still takes precedence.
+
 ## Notes
 
 - The Node version keeps the original API shape so the Facebook webhook, admin dashboard, and bot commands can be swapped in without changing the external flow.
 - The Facebook callback URL can point to either `/webhook` or `/api/webhook`, but it must target the Node backend domain, not the frontend Vercel site.
-- Webhook signature verification is supported when `Facebook__AppSecret` is set.
+- Set `Facebook__AppSecret` in the Node backend deployment. Incoming webhook requests require a valid Meta signature.
 - The app fails fast on weak or missing `Auth__SessionSecret` values instead of silently booting with the old default.
 - The dashboard and auth cookies rely on the backend being served behind HTTPS in production.
 - Message history persistence is intentionally scoped: only user `/ask` messages and bot replies in `/ask` flow are stored in MongoDB.

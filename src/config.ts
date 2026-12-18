@@ -13,12 +13,16 @@ export function loadConfig(): AppConfig {
     facebook: {
       pageAccessToken: env('Facebook__PageAccessToken', ''),
       pageId: env('Facebook__PageId', ''),
-      graphApiVersion: env('Facebook__GraphApiVersion', 'v19.0'),
+      graphApiVersion: env('Facebook__GraphApiVersion', 'v24.0'),
       groupLink: env('Facebook__GroupLink', 'https://www.facebook.com/messages/t/6141393309283013'),
       pageLink: env('Facebook__PageLink', 'https://www.facebook.com/profile.php?id=61589654425540'),
       discordLink: env('Facebook__DiscordLink', 'https://discord.gg/zKumexN9p'),
       websiteLink: env('Facebook__WebsiteLink', ''),
       appSecret: env('Facebook__AppSecret', '')
+    },
+    gopsHub: {
+      sharedSecret: env('GopsHub__SharedSecret', ''),
+      ownerPsid: env('GopsHub__OwnerPsid', '')
     },
     gemini: {
       apiKey: env('Gemini__ApiKey', ''),
